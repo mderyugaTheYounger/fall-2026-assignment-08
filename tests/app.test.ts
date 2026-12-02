@@ -15,55 +15,118 @@ describe('GET /health', () => {
 });
 
 // ============================================================
-// TODO: Write tests for the add endpoint
+// Arithmetic endpoints integration tests
 // ============================================================
-describe('GET /api/v1/add', () => {
-  it.todo('should return the sum of two numbers');
+interface ArithmeticRouteSpec {
+  path: string;
+  happyTitle: string;
+  happyCases: Array<{ query: { a: string; b: string }; expected: number }>;
+  negativeCases: Array<{ query: { a: string; b: string }; expected: number }>;
+  checkDivisionByZero?: boolean;
+}
 
-  it.todo('should handle negative numbers');
+const arithmeticRoutes: ArithmeticRouteSpec[] = [
+  {
+    path: '/api/v1/add',
+    happyTitle: 'should return the sum of two numbers',
+    happyCases: [
+      { query: { a: '10', b: '5' }, expected: 15 },
+      { query: { a: '1.5', b: '2.5' }, expected: 4 },
+    ],
+    negativeCases: [
+      { query: { a: '-3', b: '7' }, expected: 4 },
+      { query: { a: '-3', b: '-7' }, expected: -10 },
+    ],
+  },
+  {
+    path: '/api/v1/subtract',
+    happyTitle: 'should return the difference of two numbers',
+    happyCases: [
+      { query: { a: '10', b: '5' }, expected: 5 },
+      { query: { a: '5.5', b: '2.5' }, expected: 3 },
+    ],
+    negativeCases: [
+      { query: { a: '-3', b: '7' }, expected: -10 },
+      { query: { a: '-3', b: '-7' }, expected: 4 },
+    ],
+  },
+  {
+    path: '/api/v1/multiply',
+    happyTitle: 'should return the product of two numbers',
+    happyCases: [
+      { query: { a: '10', b: '5' }, expected: 50 },
+      { query: { a: '2.5', b: '4' }, expected: 10 },
+    ],
+    negativeCases: [
+      { query: { a: '-3', b: '4' }, expected: -12 },
+      { query: { a: '-3', b: '-4' }, expected: 12 },
+    ],
+  },
+  {
+    path: '/api/v1/divide',
+    happyTitle: 'should return the quotient of two numbers',
+    happyCases: [
+      { query: { a: '10', b: '5' }, expected: 2 },
+      { query: { a: '7.5', b: '2.5' }, expected: 3 },
+    ],
+    negativeCases: [
+      { query: { a: '-10', b: '2' }, expected: -5 },
+      { query: { a: '-10', b: '-2' }, expected: 5 },
+    ],
+    checkDivisionByZero: true,
+  },
+];
 
-  it.todo('should return 400 if operands are missing');
+async function expectSuccessResponses(
+  path: string,
+  cases: Array<{ query: { a: string; b: string }; expected: number }>,
+) {
+  for (const { query, expected } of cases) {
+    const res = await request.get(path).query(query);
+    expect(res.statusCode).toEqual(200);
+    expect(res.body).toEqual({ result: expected });
+  }
+}
 
-  it.todo('should return 400 if operands are not numbers');
-});
+async function expectErrorResponse(
+  path: string,
+  query: Record<string, string>,
+  expectedError: string,
+) {
+  const res = await request.get(path).query(query);
+  expect(res.statusCode).toEqual(400);
+  expect(res.body).toEqual({ error: expectedError });
+}
 
-// ============================================================
-// TODO: Write tests for the subtract endpoint
-// ============================================================
-describe('GET /api/v1/subtract', () => {
-  it.todo('should return the difference of two numbers');
+for (const route of arithmeticRoutes) {
+  describe(`GET ${route.path}`, () => {
+    it(route.happyTitle, async () => {
+      await expectSuccessResponses(route.path, route.happyCases);
+    });
 
-  it.todo('should handle negative numbers');
+    it('should handle negative numbers', async () => {
+      await expectSuccessResponses(route.path, route.negativeCases);
+    });
 
-  it.todo('should return 400 if operands are missing');
+    it('should return 400 if operands are missing', async () => {
+      await expectErrorResponse(route.path, { a: '10' }, 'Invalid operands');
+      await expectErrorResponse(route.path, { b: '5' }, 'Invalid operands');
+      await expectErrorResponse(route.path, {}, 'Invalid operands');
+      await expectErrorResponse(route.path, { a: '', b: '5' }, 'Invalid operands');
+    });
 
-  it.todo('should return 400 if operands are not numbers');
-});
+    it('should return 400 if operands are not numbers', async () => {
+      await expectErrorResponse(route.path, { a: 'foo', b: '2' }, 'Invalid operands');
+      await expectErrorResponse(route.path, { a: '2', b: 'bar' }, 'Invalid operands');
+      await expectErrorResponse(route.path, { a: '   ', b: '2' }, 'Invalid operands');
+      await expectErrorResponse(route.path, { a: 'Infinity', b: '2' }, 'Invalid operands');
+    });
 
-// ============================================================
-// TODO: Write tests for the multiply endpoint
-// ============================================================
-describe('GET /api/v1/multiply', () => {
-  it.todo('should return the product of two numbers');
-
-  it.todo('should handle negative numbers');
-
-  it.todo('should return 400 if operands are missing');
-
-  it.todo('should return 400 if operands are not numbers');
-});
-
-// ============================================================
-// TODO: Write tests for the divide endpoint
-// ============================================================
-describe('GET /api/v1/divide', () => {
-  it.todo('should return the quotient of two numbers');
-
-  it.todo('should handle negative numbers');
-
-  it.todo('should return 400 if operands are missing');
-
-  it.todo('should return 400 if operands are not numbers');
-
-  it.todo('should return 400 when b is 0 (division by zero)');
-});
+    if (route.checkDivisionByZero) {
+      it('should return 400 when b is 0 (division by zero)', async () => {
+        await expectErrorResponse(route.path, { a: '10', b: '0' }, 'Division by zero');
+        await expectErrorResponse(route.path, { a: '10', b: '-0' }, 'Division by zero');
+      });
+    }
+  });
+}
